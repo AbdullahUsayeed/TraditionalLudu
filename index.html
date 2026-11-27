@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a001a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="A free two-player online Traditional Ludo. Four tokens each, roll a 6 to leave the yard, capture on unsafe squares, first to bring all four home wins.">
+<title>Traditional Ludo · two-player online game</title>
+<style>
+:root{
+  --bg:#1a001a;--bg2:#3d004d;--pink:#FF69B4;--pink-l:#FFB6C1;
+  --text:#FFD6E8;--muted:#c98fb3;--card:rgba(45,0,45,.78);
+  --paper:#fffdf3;--ink:#22301f;--cell:#fffdf3;--line:#6b7560;--yard:#fffdf3;
+  --red:#d6402f;--blue:#2a6fd1;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:radial-gradient(circle at 50% 0%,var(--bg2) 0%,var(--bg) 62%);
+  color:var(--text);min-height:100vh;min-height:100dvh;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+  -webkit-tap-highlight-color:transparent;
+}
+[hidden]{display:none!important}
+a{color:var(--pink-l)}
+main{max-width:560px;margin:0 auto;padding:calc(14px + env(safe-area-inset-top)) 14px calc(34px + env(safe-area-inset-bottom))}
+.top{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.back{color:var(--pink-l);text-decoration:none;font-size:13px;opacity:.9;white-space:nowrap}
+.back:active{opacity:.6}
+.title{font-weight:800;letter-spacing:.4px;margin-left:auto;color:#fff}
+.leave{font:600 12px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--pink-l);background:rgba(255,105,180,.12);border:1px solid rgba(255,105,180,.35);border-radius:999px;padding:7px 12px;cursor:pointer;margin-left:8px}
+.leave:active{opacity:.6}
+.panel{background:var(--card);border:1px solid rgba(255,105,180,.25);border-radius:20px;padding:22px 20px;box-shadow:0 18px 50px rgba(0,0,0,.28);backdrop-filter:blur(12px)}
+.eyebrow{font-size:11px;letter-spacing:2.4px;text-transform:uppercase;color:var(--pink);margin:0 0 8px}
+h1{font-size:clamp(24px,7vw,32px);line-height:1.12;margin:0 0 10px;color:#fff}
+.sub{color:var(--muted);font-size:14px;line-height:1.5;margin:0 0 8px}
+.small{font-size:12px;color:var(--muted)}
+.msg{min-height:1.4em;font-size:13px;color:var(--pink-l);margin:14px 0 0}
+.waitdots{display:flex;gap:6px;margin:18px 0 4px}
+.waitdots span{width:7px;height:7px;border-radius:50%;background:var(--pink);animation:blink 1.2s infinite}
+.waitdots span:nth-child(2){animation-delay:.18s}
+.waitdots span:nth-child(3){animation-delay:.36s}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
+.row-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+button{font:inherit;cursor:pointer;border-radius:12px;border:1px solid transparent;padding:11px 15px;transition:transform .12s,opacity .2s}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.4;cursor:default;transform:none}
+.primary{background:var(--pink);color:#2a001f;font-weight:800}
+.secondary{background:rgba(255,105,180,.16);border-color:rgba(255,105,180,.45);color:var(--text);font-weight:700}
+.ghost{background:transparent;border-color:rgba(255,255,255,.18);color:var(--text);font-weight:600}
+.players{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.pcard{flex:1;display:flex;align-items:center;gap:8px;padding:10px 11px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);min-width:0}
+.pcard.on{border-color:var(--pink);background:rgba(255,105,180,.13);box-shadow:0 0 22px rgba(255,105,180,.12)}
+.pcard b{display:block;font-size:13px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pcard small{display:block;font-size:11px;color:var(--muted)}
+.dot{width:11px;height:11px;border-radius:50%;flex:none;border:2px solid #fff8}
+.red{background:var(--red)}.blue{background:var(--blue)}
+.turnbadge{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:var(--pink);text-align:center;min-width:64px}
+#boardwrap{width:100%;max-width:520px;margin:0 auto;border-radius:12px;overflow:hidden;box-shadow:0 16px 40px rgba(0,0,0,.35)}
+#svg{width:100%;display:block;background:var(--paper);border:3px solid var(--ink);border-radius:12px}
+.cell{fill:var(--cell);stroke:var(--line);stroke-width:.04}
+.star{font-size:.62px;text-anchor:middle;dominant-baseline:central;fill:var(--line);pointer-events:none}
+.tok{transition:transform .17s ease}
+.tok circle.b{stroke:#fff;stroke-width:.07}
+.tok .ring{fill:none;stroke:var(--ink);stroke-width:.09;opacity:0;transform-box:fill-box;transform-origin:center}
+.tok.can{cursor:pointer}
+.tok.can .ring{opacity:1;animation:pl .6s infinite alternate}
+@keyframes pl{from{transform:scale(1)}to{transform:scale(1.25)}}
+.controls{display:flex;align-items:center;gap:10px;margin-top:12px}
+.die{width:64px;height:64px;flex:none;background:#fff;border:4px solid var(--pc,#444);border-radius:14px;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:8px;box-shadow:0 4px 10px #0004;cursor:pointer}
+.die i{border-radius:50%}
+.die i.on{background:#222}
+.rolling{animation:tumble .8s ease-in-out}
+@keyframes tumble{0%{transform:rotate(0) translateY(0)}20%{transform:rotate(110deg) translateY(-16px) scale(1.1)}45%{transform:rotate(230deg) translateY(0)}70%{transform:rotate(320deg) translateY(-9px) scale(1.05)}100%{transform:rotate(360deg) translateY(0)}}
+.controls .primary{flex:1;padding:14px;font-size:16px}
+.controls .ghost{flex:none;padding:12px 13px}
+#msg{margin:12px 0 0;min-height:2.8em;text-align:center;font-size:14px;color:var(--text)}
+.log{margin-top:12px;font-size:12px;color:var(--muted)}
+.log summary{cursor:pointer;color:var(--pink-l)}
+.log div{padding:5px 0;border-bottom:1px solid rgba(255,255,255,.06)}
+.rules{margin-top:12px;line-height:1.5;text-align:center}
+.howto{margin:16px 0 0;font-size:12.5px;color:var(--muted);line-height:1.55;border-top:1px solid rgba(255,105,180,.18);padding-top:12px}
+.howto summary{cursor:pointer;color:var(--pink-l);font-weight:700;font-size:12px;letter-spacing:.4px;text-transform:uppercase}
+.howto ol{margin:10px 0 0;padding-left:20px}
+.howto li{margin:0 0 7px}
+.howto b{color:#fff}
+.howto .tip{margin:10px 0 0;font-style:italic;opacity:.85}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#2b002b;color:#fff;border:1px solid rgba(255,105,180,.45);padding:11px 16px;border-radius:999px;font-size:13px;z-index:90;box-shadow:0 10px 30px #0008;max-width:90vw;text-align:center}
+@media(max-width:380px){.pcard{padding:8px}.turnbadge{display:none}.die{width:58px;height:58px}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <a class="back" href="./">🎲 Traditional Ludo</a>
+    <div class="title" aria-hidden="true"></div>
+    <button id="leave" class="leave" hidden>Leave</button>
+  </div>
+
+  <section id="waiting" class="panel" hidden>
+    <p class="eyebrow">Two players · one shared room</p>
+    <h1 id="wait-title">You're in.</h1>
+    <p class="sub" id="wait-text">Joining…</p>
+    <div class="waitdots"><span></span><span></span><span></span></div>
+    <p class="small" id="wait-hint">Open this same page on the other device. The board starts as soon as both players are in — no code, no sign-up.</p>
+    <div class="row-actions">
+      <button id="retry" class="secondary">Try again</button>
+      <button id="leave-wait" class="ghost">Leave</button>
+    </div>
+    <p id="wait-msg" class="msg" aria-live="polite"></p>
+    <details class="howto" open>
+      <summary>How to play</summary>
+      <ol>
+        <li><b>Open this link on two devices.</b> Red moves first; the board appears on both screens.</li>
+        <li><b>Roll a 6 to bring a token out</b> of your yard. Tap the glowing token to move it.</li>
+        <li><b>Roll, then move.</b> Each token travels 56 steps around the track and into its coloured home column.</li>
+        <li><b>Capture:</b> land on an opponent's token on an unsafe square and it goes back to their yard. <b>★ squares are safe.</b></li>
+        <li><b>Extra roll</b> for a 6, a capture, or bringing a token home.</li>
+        <li><b>First to bring all four tokens home wins.</b></li>
+      </ol>
+      <p class="tip">Tip: testing alone? Open the page in a normal window and a private window — you play both colours.</p>
+    </details>
+  </section>
+
+  <section id="game" hidden>
+    <div class="players">
+      <div class="pcard" id="pl0"><span class="dot red"></span><div><b id="n0">Red</b><small id="h0">Home 0/4</small></div></div>
+      <div class="turnbadge" id="turnbadge">waiting</div>
+      <div class="pcard" id="pl1"><span class="dot blue"></span><div><b id="n1">Blue</b><small id="h1">Home 0/4</small></div></div>
+    </div>
+    <div id="boardwrap"><svg id="svg" viewBox="0 0 15 15" aria-label="Ludo board"></svg></div>
+    <div class="controls">
+      <div class="die" id="die" tabindex="0" role="button" aria-label="Roll the dice">
+        <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
+      </div>
+      <button id="roll" class="primary">Roll</button>
+      <button id="reset" class="ghost" hidden>New game</button>
+    </div>
+    <p id="msg" aria-live="polite">Waiting…</p>
+    <details class="log"><summary>Game log</summary><div id="log"></div></details>
+    <details class="howto">
+      <summary>Rules &amp; controls</summary>
+      <ol>
+        <li>Tap the <b>die</b> or <b>Roll</b> on your turn.</li>
+        <li>If more than one token can move, the movable tokens glow — tap one.</li>
+        <li><b>★</b> squares and coloured start squares are safe from capture.</li>
+        <li>A <b>6</b>, a capture, or a token reaching home grants another roll.</li>
+      </ol>
+    </details>
+  </section>
+</main>
+<div id="toast" class="toast" hidden></div>
+
+<script>
+(() => {
+  "use strict";
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.getElementById("svg");
+  const API = "/game-api";
+  const SESSION = "ludo-traditional-session";
+  const $ = id => document.getElementById(id);
+
+  const el = (t, a, p = svg) => {
+    const e = document.createElementNS(NS, t);
+    for (const k in a) e.setAttribute(k, a[k]);
+    p.appendChild(e);
+    return e;
+  };
+
+  /* ---------- board geometry (from the downloaded game) ---------- */
+  const L = [], add = (c, r) => L.push([c, r]);
+  for (let c = 5; c >= 0; c--) add(c, 8); add(0, 7);
+  for (let c = 0; c <= 5; c++) add(c, 6);
+  for (let r = 5; r >= 0; r--) add(6, r); add(7, 0);
+  for (let r = 0; r <= 5; r++) add(8, r);
+  for (let c = 9; c <= 14; c++) add(c, 6); add(14, 7);
+  for (let c = 14; c >= 9; c--) add(c, 8);
+  for (let r = 9; r <= 14; r++) add(8, r); add(7, 14);
+  for (let r = 14; r >= 9; r--) add(6, r);
+
+  const COL = ["#d6402f", "#2a6fd1"], GRN = "#3a9a4a", YEL = "#e3b52a";
+  const PL = [
+    {s: 8, name: "Red", home: k => [1 + k - 51, 7], yard: [[2, 2], [4, 2], [2, 4], [4, 4]], fx: 6.75},
+    {s: 34, name: "Blue", home: k => [13 - (k - 51), 7], yard: [[11, 11], [13, 11], [11, 13], [13, 13]], fx: 8.25},
+  ];
+  const SAFE = [3, 8, 16, 21, 29, 34, 42, 47];
+  const STARTS = {8: COL[0], 21: GRN, 34: COL[1], 47: YEL};
+
+  [[0, 0, COL[0], 1], [9, 0, GRN, .35], [0, 9, YEL, .35], [9, 9, COL[1], 1]].forEach(([x, y, c, o]) => {
+    el("rect", {x, y, width: 6, height: 6, fill: c, opacity: o});
+    el("rect", {x: x + .9, y: y + .9, width: 4.2, height: 4.2, rx: .4, fill: "var(--yard)"});
+  });
+  PL.forEach(p => p.yard.forEach(([x, y]) => el("circle", {
+    cx: x, cy: y, r: .5, fill: "none", stroke: "var(--line)", "stroke-width": .06
+  })));
+  L.forEach(([c, r], i) => {
+    el("rect", {
+      x: c, y: r, width: 1, height: 1, class: "cell",
+      style: STARTS[i] ? `fill:${STARTS[i]};opacity:${STARTS[i] === GRN || STARTS[i] === YEL ? .45 : 1}` : ""
+    });
+    if (SAFE.includes(i) && !STARTS[i]) {
+      const t = el("text", {x: c + .5, y: r + .52, class: "star"});
+      t.textContent = "★";
+    }
+  });
+  for (let k = 1; k <= 5; k++) {
+    [[k, 7, COL[0], 1], [14 - k, 7, COL[1], 1], [7, k, GRN, .45], [7, 14 - k, YEL, .45]]
+      .forEach(([c, r, f, o]) => el("rect", {x: c, y: r, width: 1, height: 1, class: "cell", style: `fill:${f};opacity:${o}`}));
+  }
+  [[[6, 6], [9, 6], [7.5, 7.5], GRN, .45], [[9, 6], [9, 9], [7.5, 7.5], COL[1], 1],
+   [[6, 9], [9, 9], [7.5, 7.5], YEL, .45], [[6, 6], [6, 9], [7.5, 7.5], COL[0], 1]]
+    .forEach(([a, b, c, f, o]) => el("polygon", {
+      points: [a, b, c].map(p => p.join(",")).join(" "),
+      fill: f, opacity: o, stroke: "var(--line)", "stroke-width": .04
+    }));
+
+  /* ---------- state ---------- */
+  let pos = [[-1, -1, -1, -1], [-1, -1, -1, -1]];
+  let turn = 0, phase = "roll", rolled = 0, winner = null;
+  let room = "", token = "", me = -1, state = null;
+  let appliedVersion = -1, applying = false, pending = null, busy = false;
+  let pollTimer = null, retryTimer = null, joining = false, toastTimer = null;
+
+  const msg = $("msg"), die = $("die"), rollBtn = $("roll"), resetBtn = $("reset");
+  const waiting = $("waiting"), game = $("game"), toastEl = $("toast");
+  const FACES = {1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]};
+  const setFace = n => [...die.children].forEach((e, i) => e.classList.toggle("on", FACES[n].includes(i)));
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+
+  const toks = [[], []];
+  for (let p = 0; p < 2; p++) for (let i = 0; i < 4; i++) {
+    const g = el("g", {class: "tok"});
+    el("circle", {r: .5, class: "ring"}, g);
+    el("circle", {r: .36, fill: COL[p], class: "b"}, g);
+    el("circle", {r: .14, fill: "#fff", opacity: .55}, g);
+    g.addEventListener("click", () => {
+      if (canMove(p, i)) doMove(i);
+    });
+    toks[p][i] = g;
+  }
+
+  const pt = (p, i) => {
+    const k = pos[p][i], P = PL[p];
+    if (k < 0) return P.yard[i];
+    if (k <= 50) { const [c, r] = L[(P.s + k) % 52]; return [c + .5, r + .5]; }
+    if (k < 56) { const [c, r] = P.home(k); return [c + .5, r + .5]; }
+    return [P.fx, 6.9 + i * .4];
+  };
+  const cellKey = (p, i) => {
+    const k = pos[p][i];
+    return k < 0 || k === 56 ? p + "-" + i : k <= 50 ? "m" + (PL[p].s + k) % 52 : "h" + p + k;
+  };
+
+  function playerName(i) {
+    if (i === me) return "You";
+    const p = state && state.players && state.players[i];
+    return p && p.name ? p.name : ("Player " + (i + 1));
+  }
+  function canRoll() {
+    return !!(state && state.both && state.turn === me && state.phase === "roll" &&
+              state.winner === null && me >= 0 && !applying && !busy);
+  }
+  function canMove(p, i) {
+    return !!(state && state.both && state.phase === "move" && state.turn === me &&
+              p === me && state.movable && state.movable.includes(i) && !applying && !busy);
+  }
+
+  function render() {
+    const groups = {};
+    for (let p = 0; p < 2; p++) for (let i = 0; i < 4; i++) {
+      (groups[cellKey(p, i)] ??= []).push([p, i]);
+    }
+    const can = new Set();
+    if (state && state.phase === "move" && state.turn === me && me >= 0 && !applying) {
+      for (const i of state.movable || []) can.add(me + "-" + i);
+    }
+    for (const g of Object.values(groups)) g.forEach(([p, i], n) => {
+      const [x, y] = pt(p, i);
+      const off = g.length > 1 ? (n - (g.length - 1) / 2) * .28 : 0;
+      const t = toks[p][i];
+      t.style.transform = `translate(${x + off}px,${y}px)`;
+      t.classList.toggle("can", can.has(p + "-" + i));
+      if (can.has(p + "-" + i)) svg.appendChild(t);
+    });
+    for (let p = 0; p < 2; p++) {
+      $("h" + p).textContent = "Home " + pos[p].filter(k => k === 56).length + "/4";
+      $("pl" + p).classList.toggle("on", p === turn && winner === null);
+      $("n" + p).textContent = playerName(p);
+    }
+    die.style.setProperty("--pc", COL[turn] || "#444");
+    rollBtn.disabled = !canRoll();
+    rollBtn.textContent = winner !== null ? "Game over" : "Roll";
+    resetBtn.hidden = winner === null;
+  }
+
+  function syncUI(st) {
+    setFace(st.rolled || 6);
+    const myTurn = st.both && st.turn === me && st.winner === null && me >= 0;
+    if (st.winner !== null) {
+      msg.textContent = st.winner === me ? "You win! 🎉" : (playerName(st.winner) + " wins. 💫");
+    } else if (!st.both) {
+      msg.textContent = "Waiting for the second player…";
+    } else if (myTurn && st.phase === "roll") {
+      msg.textContent = "Your turn — roll the die.";
+    } else if (myTurn && st.phase === "move") {
+      msg.textContent = `Rolled ${st.rolled} — tap a token to move.`;
+    } else {
+      const p = st.players[st.turn];
+      const who = playerName(st.turn);
+      msg.textContent = p && !p.connected ? (who + " is offline — waiting…") : ("Waiting for " + who + "…");
+    }
+    $("turnbadge").textContent = st.winner !== null ? "finished" : (myTurn ? "your turn" : "their turn");
+    $("log").innerHTML = "";
+    (st.log || []).slice().reverse().forEach(line => {
+      const d = document.createElement("div");
+      d.textContent = line;
+      $("log").appendChild(d);
+    });
+    render();
+  }
+
+  /* ---------- network ---------- */
+  function toast(text) {
+    toastEl.textContent = text;
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3600);
+  }
+  function saveSession() {
+    try { localStorage.setItem(SESSION, JSON.stringify({token, me})); } catch (e) {}
+  }
+  function loadSession() {
+    try { const raw = localStorage.getItem(SESSION); return raw ? JSON.parse(raw) : null; }
+    catch (e) { return null; }
+  }
+  function clearSession() {
+    try { localStorage.removeItem(SESSION); } catch (e) {}
+  }
+  async function api(path, body) {
+    const opt = body === undefined ? {} : {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify(body)
+    };
+    const res = await fetch(API + path, Object.assign({cache: "no-store"}, opt));
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) {
+      const err = new Error(data.error || ("Request failed (" + res.status + ")"));
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function autoJoin() {
+    if (joining) return;
+    joining = true;
+    clearTimeout(pollTimer);
+    clearTimeout(retryTimer);
+    const saved = loadSession();
+    waiting.hidden = false;
+    game.hidden = true;
+    $("leave").hidden = true;
+    $("wait-title").textContent = "You're in.";
+    $("wait-text").textContent = saved ? "Reconnecting…" : "Joining…";
+    $("wait-msg").textContent = "";
+    try {
+      const d = await api("/ludo/join", {
+        token: saved ? saved.token : "",
+        name: (localStorage.getItem("ludo-name") || "")
+      });
+      room = d.room; token = d.token; me = d.player;
+      saveSession();
+      if (d.state) onState(d.state);
+      startPolling();
+    } catch (e) {
+      waiting.hidden = false;
+      game.hidden = true;
+      $("leave").hidden = true;
+      $("wait-title").textContent = "Waiting…";
+      $("wait-text").textContent = e.message;
+      $("wait-msg").textContent = "Trying again automatically…";
+      retryTimer = setTimeout(autoJoin, 5000);
+    } finally {
+      joining = false;
+    }
+  }
+
+  function startPolling() {
+    clearTimeout(pollTimer);
+    const tick = async () => {
+      if (!room) return;
+      try {
+        const d = await api("/ludo/state?token=" + encodeURIComponent(token));
+        if (d.state) onState(d.state);
+      } catch (e) {
+        if (e.status === 404) {
+          clearTimeout(pollTimer);
+          room = ""; token = ""; me = -1; clearSession();
+          autoJoin();
+          return;
+        }
+      }
+      pollTimer = setTimeout(tick, 750);
+    };
+    tick();
+  }
+
+  function onState(st) {
+    if (applying) { pending = st; return; }
+    applyState(st);
+  }
+
+  async function applyState(st) {
+    applying = true;
+    try {
+      if (st.version < appliedVersion) return;
+      const prev = appliedVersion;
+      appliedVersion = st.version;
+      state = st;
+      if (st.you >= 0) me = st.you;
+
+      if (!st.both) {
+        waiting.hidden = false;
+        game.hidden = true;
+        $("leave").hidden = true;
+        $("wait-title").textContent = me >= 0 ? ("You're Player " + (me + 1) + ".") : "You're in.";
+        $("wait-text").textContent = "Waiting for the other player…";
+        $("wait-msg").textContent = "";
+        applying = false;
+        return;
+      }
+
+      waiting.hidden = true;
+      game.hidden = false;
+      $("leave").hidden = false;
+
+      if (prev >= 0 && st.version > prev && st.last_move) {
+        await animateMove(st.last_move);
+      }
+      pos = st.pos.map(a => a.slice());
+      turn = st.turn;
+      phase = st.phase;
+      rolled = st.rolled;
+      winner = st.winner;
+      applying = false;
+      syncUI(st);
+    } finally {
+      applying = false;
+      if (pending) {
+        const p = pending; pending = null;
+        onState(p);
+      }
+    }
+  }
+
+  async function animateMove(m) {
+    if (!m || m.player < 0) return;
+    const p = m.player, i = m.piece;
+    pos[p][i] = m.from;
+    render();
+    await wait(160);
+    for (const step of m.path || []) {
+      pos[p][i] = step;
+      render();
+      await wait(170);
+    }
+    for (const [q, j] of m.captured || []) {
+      pos[q][j] = -1;
+      render();
+      await wait(220);
+    }
+    pos[p][i] = m.to;
+    render();
+  }
+
+  async function doRoll() {
+    if (!canRoll()) return;
+    busy = true;
+    render();
+    die.classList.remove("pop");
+    die.classList.add("rolling");
+    const anim = (async () => {
+      for (let n = 0; n < 10; n++) {
+        setFace(1 + Math.random() * 6 | 0);
+        await wait(70);
+      }
+    })();
+    try {
+      const d = await api("/ludo/roll", {room, token});
+      await anim;
+      die.classList.remove("rolling");
+      if (d.state) onState(d.state);
+    } catch (e) {
+      die.classList.remove("rolling");
+      toast(e.message);
+    } finally {
+      busy = false;
+      if (state) syncUI(state);
+    }
+  }
+
+  async function doMove(i) {
+    if (!canMove(me, i)) return;
+    busy = true;
+    render();
+    try {
+      const d = await api("/ludo/move", {room, token, piece: i});
+      if (d.state) onState(d.state);
+    } catch (e) {
+      toast(e.message);
+    } finally {
+      busy = false;
+      if (state) syncUI(state);
+    }
+  }
+
+  async function doReset() {
+    if (!room) return;
+    try {
+      const d = await api("/ludo/reset", {room, token});
+      if (d.state) onState(d.state);
+    } catch (e) {
+      toast(e.message);
+    }
+  }
+
+  async function leaveGame() {
+    try { if (room && token) await api("/ludo/leave", {room, token}); } catch (e) {}
+    clearSession();
+    location.href = "./";
+  }
+
+  /* ---------- boot ---------- */
+  rollBtn.addEventListener("click", doRoll);
+  die.addEventListener("click", doRoll);
+  die.addEventListener("keydown", e => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); doRoll(); }
+  });
+  resetBtn.addEventListener("click", doReset);
+  $("leave").addEventListener("click", leaveGame);
+  $("leave-wait").addEventListener("click", leaveGame);
+  $("retry").addEventListener("click", autoJoin);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden && room && !applying) {
+      api("/ludo/state?token=" + encodeURIComponent(token))
+        .then(d => { if (d.state) onState(d.state); })
+        .catch(() => {});
+    }
+  });
+
+  autoJoin();
+})();
+</script>
+</body>
+</html>
